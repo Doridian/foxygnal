@@ -16,7 +16,7 @@ tracing = "0.1.44"
 wasmtime = { version = "51.0.0", default-features = false, features = ["runtime", "cranelift", "component-model", "std"] }
 # Turns a core module built with the SDK (wasm32-unknown-unknown) into a
 # component at load time, so plugin authors need no extra tools.
-wit-component = { version = "0.263.0", default-features = false }
+wit-component = { version = "0.264.0", default-features = false }
 
 [dev-dependencies]
 criterion = { version = "0.8.0", default-features = false, features = ["cargo_bench_support"] }
