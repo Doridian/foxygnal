@@ -17,6 +17,16 @@ jobs:
       # Node comes with the runner image (JavaScript actions need it too).
       - name: Node version
         run: node --version && npm --version
+      # The UI bundles WebAssembly decoders that npm's build and test steps
+      # build from crates/ (scripts/build-mpeg2-wasm.sh). rustup comes with the
+      # runner image; this installs the toolchain pinned in rust-toolchain.toml
+      # (the build script adds the wasm32-unknown-unknown target itself).
+      - name: Set up Rust toolchain
+        working-directory: .
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: https://github.com/Swatinem/rust-cache@v2
+        with:
+          key: wasm
       - name: Install
         run: npm ci
       - name: Type-check

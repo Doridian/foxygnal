@@ -27,7 +27,7 @@ cargo build --release
 ./target/release/foxygnal run examples/noisy-tone.fox.toml  # headless run, writes noisy-tone.c32
 ./target/release/foxygnal bench bench/fm-receiver-sim.fox.toml  # CPU, memory, items/s for 10 s
 
-# UI
+# UI (needs Node and rustup: the build compiles the browser's WebAssembly decoders)
 (cd ui && npm install && npm run build)
 ./target/release/foxygnal serve                             # http://127.0.0.1:7355
 

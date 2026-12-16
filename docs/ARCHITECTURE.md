@@ -922,12 +922,13 @@ crate:
 
 `scripts/build-mpeg2-wasm.sh` builds the three crates for `wasm32-unknown-unknown` and
 copies the modules to `ui/src/lib/video/mpeg2.wasm` (about 90 KB), `mp2.wasm` (about 34 KB,
-15 KB compressed) and `ac3.wasm` (about 52 KB, 21 KB compressed), which are committed like the
-plugin test fixtures: building the UI needs no Rust toolchain and the workspace build no wasm
-target. Run it again after changing a crate. The modules import nothing and export small C
+15 KB compressed) and `ac3.wasm` (about 52 KB, 21 KB compressed). They are build output, not
+committed: the UI's `npm run dev`, `build` and `test` run the script first, so building the UI
+needs Rust (through rustup) beside Node, while the workspace build still needs no wasm target.
+Cargo rebuilds only a crate that changed. The modules import nothing and export small C
 ABIs (`mp2v_*`, `mp2a_*`, `ac3a_*`; see `ui/src/lib/video/mpeg2.ts`, and `wasmaudio.ts` for the
 two sound decoders' shared one). The worker loads a sound decoder only when sound is switched
-on for a stream that needs it. `npm test` runs `mp2.ts` and `ac3.ts` with the committed
+on for a stream that needs it. `npm test` runs `mp2.ts` and `ac3.ts` with the freshly built
 modules under node, on the crates' fixtures and on TSs made by ffmpeg (two MP2 tracks; an
 AC-3 5.1 and an MP2 track with languages, with both of ffmpeg's ways of marking AC-3; E-AC-3).
 
@@ -936,9 +937,9 @@ flags, no flags from the environment, `--locked`, and the toolchain pinned in
 `rust-toolchain.toml`, which the script runs through rustup (installing it and the wasm
 target if needed). The official toolchain gives the same bytes in any directory and with any
 `CARGO_HOME`; a distro's `rustc` of the same version makes modules that work but differ in a
-few bytes, so the script warns when there's no rustup. CI (`wasm.yml`; `managed-rust.yml` belongs to reposyncer) runs
-`scripts/build-mpeg2-wasm.sh --check`, which builds into a temporary directory and fails if
-a committed module differs, so a crate can't change without its module.
+few bytes, so the script warns when there's no rustup. The UI's CI job (`ui.yml`) sets up
+the pinned toolchain for this. Building rather than committing the modules means a toolchain
+update or a decoder change needs no separate module commit.
 
 Not decoded in the browser: MPEG audio Layer III, E-AC-3, and subtitles and teletext. The
 instrument shows these streams and says so.

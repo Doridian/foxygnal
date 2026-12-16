@@ -1,16 +1,14 @@
 #!/bin/sh
-# Build the browser's own decoders to WebAssembly and refresh the prebuilt
-# copies the UI bundles, so building the UI needs no Rust toolchain:
+# Build the browser's own decoders to WebAssembly for the UI to bundle. The
+# UI's npm scripts (dev, build, test) run this first; the modules are
+# build output and not committed:
 #
 #   crates/foxygnal-mpeg2 (MPEG-1/2 video)      → ui/src/lib/video/mpeg2.wasm
 #   crates/foxygnal-mp2   (MPEG audio Layer I/II) → ui/src/lib/video/mp2.wasm
 #   crates/foxygnal-ac3   (AC-3)                  → ui/src/lib/video/ac3.wasm
 #
-#   scripts/build-mpeg2-wasm.sh           rebuild and copy
-#   scripts/build-mpeg2-wasm.sh --check   rebuild elsewhere and fail if the
-#                                         committed modules differ (CI)
-#
-# The build is reproducible byte for byte: no paths of this machine in the
+# Cargo only rebuilds a crate that changed, so a run with nothing to do is
+# quick. The build is reproducible byte for byte: no paths of this machine in the
 # binary, symbols stripped, fixed codegen flags, and the toolchain pinned in
 # rust-toolchain.toml (official builds through rustup; a distro's rustc of
 # the same version makes working modules that differ in a few bytes). With
@@ -21,11 +19,6 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
-check=false
-if [ "${1:-}" = "--check" ]; then
-  check=true
-fi
-
 channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
 if command -v rustup >/dev/null 2>&1; then
   rustup toolchain list | grep -q "^$channel" || rustup toolchain install --profile minimal "$channel"
@@ -35,14 +28,10 @@ if command -v rustup >/dev/null 2>&1; then
 else
   cargo=cargo
   echo "note: no rustup, so building with $(rustc --version), not the official $channel" >&2
-  echo "      toolchain: the modules will work but may not match CI's --check" >&2
+  echo "      toolchain: the modules will work but may differ in a few bytes" >&2
 fi
 
 out_dir="$root/ui/src/lib/video"
-if $check; then
-  out_dir=$(mktemp -d)
-  trap 'rm -rf "$out_dir"' EXIT
-fi
 
 build() {
   crate=$1
@@ -81,22 +70,9 @@ while i < len(b):
     i += n
 print(name + ': no imports')
 EOF
-  if $check; then
-    if cmp -s "$dest" "$root/ui/src/lib/video/$2"; then
-      echo "$2: matches the committed module"
-    else
-      echo "$2: differs from the committed module; run scripts/build-mpeg2-wasm.sh (with rustup) and commit it" >&2
-      failed=true
-    fi
-  else
-    ls -l "$dest"
-  fi
+  ls -l "$dest"
 }
 
-failed=false
 build foxygnal-mpeg2 mpeg2.wasm
 build foxygnal-mp2 mp2.wasm
 build foxygnal-ac3 ac3.wasm
-if $failed; then
-  exit 1
-fi

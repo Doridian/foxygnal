@@ -267,7 +267,7 @@ Goal: what the RTL-SDR's chip was made for, and the analog TV that came before.
       and channel mode; coupling, rematrixing, dynamic range, both transforms; CRCs checked;
       5.1 downmixed to stereo, LFE left out; 103 dB or better against ffmpeg). AAC in LATM
       through WebCodecs. A choice of sound track ("language · codec") when a program has
-      several, switched live. The prebuilt modules are checked against a fresh build in CI
+      several, switched live. The modules are built from the crates by the UI build
 - [ ] E-AC-3 sound (recognised and skipped for now)
 - [ ] Analog TV pictures: a frame-level probe that drops whole frames when behind (see open
       questions)
@@ -397,9 +397,10 @@ part of receiving, so none of this goes through TX arming.
   needed by M12 and M13.
 - ~~**Video in the browser.**~~ Decided (M14): the engine forwards the transport stream and
   the browser decodes. WebCodecs decodes H.264 and HEVC; MPEG-2, which it can't, is decoded
-  by `foxygnal-mpeg2`, a small decoder of our own compiled to WebAssembly (committed as a
-  prebuilt module, so the UI build needs no Rust). MP2 and AC-3 sound got the same treatment
-  (`foxygnal-mp2`, `foxygnal-ac3`); CI rebuilds the modules and fails if they differ.
+  by `foxygnal-mpeg2`, a small decoder of our own compiled to WebAssembly (first committed as a
+  prebuilt module so the UI build needed no Rust; now built by the UI's npm scripts, so a
+  toolchain update needs no module commit). MP2 and AC-3 sound got the same treatment
+  (`foxygnal-mp2`, `foxygnal-ac3`).
 - **Picture frames vs rows.** M9 sends pictures as row records on `u8` wires, which fits
   pictures that take seconds to minutes. Analog TV needs 25–30 frames a second of up to
   720×576: whether rows on `u8` still fit (about 10 MB/s at full PAL resolution), or video

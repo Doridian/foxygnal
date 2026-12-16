@@ -60,8 +60,15 @@ fn template_tracks_doppler_in_real_time() {
         (n - (elapsed * 20.0 + 1.0)).abs() <= 3.0,
         "{n} values in {elapsed} s"
     );
-    assert_eq!(az.len(), offset.len());
-    assert_eq!(el.len(), offset.len());
+    // One value per output per tick, but each sink drains its edge on its own,
+    // so stopping can catch one a value or two behind the others.
+    for (name, len) in [("az", az.len()), ("el", el.len())] {
+        assert!(
+            len.abs_diff(offset.len()) <= 2,
+            "{len} {name} values vs {} offsets",
+            offset.len()
+        );
+    }
     assert!((f64::from(el[0]) - want_el).abs() < 0.005, "el {}", el[0]);
     assert!((f64::from(az[0]) - want_az).abs() < 0.01, "az {}", az[0]);
     assert!(

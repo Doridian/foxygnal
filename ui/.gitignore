@@ -1,2 +1,4 @@
 node_modules/
 dist/
+# Built by scripts/build-mpeg2-wasm.sh (npm runs it before dev, build, test)
+/src/lib/video/*.wasm
