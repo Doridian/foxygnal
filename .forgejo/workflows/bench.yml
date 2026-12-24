@@ -20,7 +20,7 @@ on:
 
 jobs:
   bench:
-    runs-on: ${{ vars.MANAGED_RUNNER_TAG || 'nix' }}
+    runs-on: nix
     timeout-minutes: 45
     env:
       # Short warm-up and measurement: minutes, not tens of minutes.

@@ -8,7 +8,7 @@ on:
 
 jobs:
   check-ui:
-    runs-on: ${{ vars.MANAGED_RUNNER_TAG || 'nix' }}
+    runs-on: nix
     defaults:
       run:
         working-directory: ui
