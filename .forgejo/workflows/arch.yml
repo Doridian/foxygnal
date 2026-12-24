@@ -13,15 +13,15 @@ on:
 
 jobs:
   check-aarch64:
-    runs-on: ${{ vars.MANAGED_RUNNER_TAG || 'ubuntu-26.04' }}
+    runs-on: ${{ vars.MANAGED_RUNNER_TAG || 'nix' }}
     env:
       CARGO_BUILD_WARNINGS: deny
       TARGET: aarch64-unknown-linux-gnu
       # wasmtime (the `plugins` feature) compiles a small C file for the
       # target in its build script, so even `cargo check` needs a cross C
       # compiler.
-      CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
-      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+      CC_aarch64_unknown_linux_gnu: aarch64-unknown-linux-gnu-gcc
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-unknown-linux-gnu-gcc
     steps:
       - uses: https://data.forgejo.org/actions/checkout@v7
       - name: Set up Rust toolchain
@@ -32,14 +32,13 @@ jobs:
       - uses: https://github.com/Swatinem/rust-cache@v2
         with:
           key: aarch64
+          # What's built links to the host's Nix store, which changes with these
+          env-vars: NIX_LD PKG_CONFIG_PATH
       - name: Install cross compiler
         run: |
-          if ! command -v aarch64-linux-gnu-gcc >/dev/null; then
-            SUDO=$(command -v sudo || true)
-            $SUDO apt-get update
-            $SUDO apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross
-          fi
-          aarch64-linux-gnu-gcc --version
+          cc=$(nix build --no-link --print-out-paths 'nixpkgs#pkgsCross.aarch64-multiplatform.stdenv.cc^out')
+          echo "$cc/bin" >> "$GITHUB_PATH"
+          "$cc/bin/aarch64-unknown-linux-gnu-gcc" --version
       # No C libraries needed beyond libc: the SDR drivers load theirs at run time.
       - name: Check (aarch64)
         run: cargo check --workspace --all-targets --target "$TARGET"
@@ -62,6 +61,9 @@ jobs:
           cargo build --release --target "$TARGET" -p foxygnal $features
           mkdir -p dist
           cp "target/$TARGET/release/foxygnal" dist/foxygnal-aarch64-linux
+          # It's linked for the Nix store; a Pi has the usual paths
+          nix shell nixpkgs#patchelf -c patchelf --remove-rpath \
+            --set-interpreter /lib/ld-linux-aarch64.so.1 dist/foxygnal-aarch64-linux
           cp -r bench dist/
           file dist/foxygnal-aarch64-linux || true
       - name: Upload binary

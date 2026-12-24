@@ -8,7 +8,7 @@ on:
 
 jobs:
   check-ui:
-    runs-on: ${{ vars.MANAGED_RUNNER_TAG || 'ubuntu-26.04' }}
+    runs-on: ${{ vars.MANAGED_RUNNER_TAG || 'nix' }}
     defaults:
       run:
         working-directory: ui
@@ -27,6 +27,8 @@ jobs:
       - uses: https://github.com/Swatinem/rust-cache@v2
         with:
           key: wasm
+          # What's built links to the host's Nix store, which changes with these
+          env-vars: NIX_LD PKG_CONFIG_PATH
       - name: Install
         run: npm ci
       - name: Type-check
