@@ -475,14 +475,14 @@ fn add_const(
                 )));
             }
             (
-                eval_value(&xs[0], scope).map_err(&err)?,
-                eval_value(&xs[1], scope).map_err(&err)?,
+                eval_value(&xs[0], scope).map_err(err)?,
+                eval_value(&xs[1], scope).map_err(err)?,
             )
         }
         Value::Array(_) => {
             return Err(err("give a number, or `[re, im]` for a c32 input".into()));
         }
-        v => (eval_value(v, scope).map_err(&err)?, 0.0),
+        v => (eval_value(v, scope).map_err(err)?, 0.0),
     };
     let hid = format!("{id}/{CONST_ID}{port}");
     let mut params = crate::Params::new();
