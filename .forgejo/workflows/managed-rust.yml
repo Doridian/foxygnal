@@ -6,13 +6,21 @@ on:
   push:
     branches:
       - main
+  # For the cache job: the toolchain and the runner image change without a push here
+  schedule:
+    - cron: '27 11 * * *'
+
+# For both jobs, as rust-cache has them in its key
+env:
+  # Warnings fail build and test too, Cargo's own lints included
+  CARGO_BUILD_WARNINGS: deny
+  # Keeps the cached target directory small
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
   check-rust:
+    if: github.event_name != 'schedule'
     runs-on: nix
-    env:
-      # Warnings fail build and test too, Cargo's own lints included
-      CARGO_BUILD_WARNINGS: deny
     steps:
       - uses: https://data.forgejo.org/actions/checkout@v7
       # rustup comes with the runner image. This installs the toolchain from
@@ -22,11 +30,13 @@ jobs:
           rustup set profile minimal
           rustup show active-toolchain || rustup toolchain install || rustup default stable
           rustup component add clippy rustfmt
-      # Caches ~/.cargo and target/ via the runner's cache server
+      # Restores ~/.cargo and target/ from the runner's cache server, written by the cache job on main
       - uses: https://github.com/Swatinem/rust-cache@v2
         with:
+          shared-key: check
           # What's built links to libraries in the host's Nix store, which change with these
           env-vars: NIX_LD PKG_CONFIG_PATH
+          save-if: false
       - name: Rust format
         run: cargo fmt --all --check
       - name: Clippy
@@ -35,3 +45,36 @@ jobs:
         run: cargo build --workspace
       - name: Rust test
         run: cargo test --workspace
+
+  # PRs can only read caches written on main, and each runner keeps its own, so this
+  # fills both runners' whenever the dependencies or the toolchain change
+  cache:
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - nix-manycore
+          - nix-fastcore
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v7
+      - name: Set up Rust toolchain
+        run: |
+          rustup set profile minimal
+          rustup show active-toolchain || rustup toolchain install || rustup default stable
+          rustup component add clippy rustfmt
+      # Only looks whether there is anything to do, without downloading it. Saves at the end of
+      # the job if there was
+      - id: cache
+        uses: https://github.com/Swatinem/rust-cache@v2
+        with:
+          shared-key: check
+          env-vars: NIX_LD PKG_CONFIG_PATH
+          lookup-only: true
+      - name: Fill the cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo build --workspace
+          cargo test --workspace
