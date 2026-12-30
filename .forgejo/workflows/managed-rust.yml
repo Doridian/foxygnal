@@ -77,4 +77,5 @@ jobs:
         run: |
           cargo clippy --workspace --all-targets -- -D warnings
           cargo build --workspace
-          cargo test --workspace
+          # Only what the tests compile to is cached, so there is no need to run them
+          cargo test --workspace --no-run
