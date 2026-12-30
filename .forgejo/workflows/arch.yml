@@ -10,18 +10,24 @@ on:
     branches:
       - main
   workflow_dispatch:
+  # For the cache job: the runner image changes without a push here
+  schedule:
+    - cron: '47 11 * * *'
+
+# For both jobs, as rust-cache has them in its key
+env:
+  CARGO_BUILD_WARNINGS: deny
+  TARGET: aarch64-unknown-linux-gnu
+  # wasmtime (the `plugins` feature) compiles a small C file for the
+  # target in its build script, so even `cargo check` needs a cross C
+  # compiler.
+  CC_aarch64_unknown_linux_gnu: aarch64-unknown-linux-gnu-gcc
+  CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-unknown-linux-gnu-gcc
 
 jobs:
   check-aarch64:
+    if: github.event_name != 'schedule'
     runs-on: nix
-    env:
-      CARGO_BUILD_WARNINGS: deny
-      TARGET: aarch64-unknown-linux-gnu
-      # wasmtime (the `plugins` feature) compiles a small C file for the
-      # target in its build script, so even `cargo check` needs a cross C
-      # compiler.
-      CC_aarch64_unknown_linux_gnu: aarch64-unknown-linux-gnu-gcc
-      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-unknown-linux-gnu-gcc
     steps:
       - uses: https://data.forgejo.org/actions/checkout@v7
       - name: Set up Rust toolchain
@@ -29,11 +35,13 @@ jobs:
           rustup show active-toolchain || rustup toolchain install
           rustup component add clippy
           rustup target add "$TARGET"
+      # Written by the cache job on main
       - uses: https://github.com/Swatinem/rust-cache@v2
         with:
-          key: aarch64
+          shared-key: aarch64
           # What's built links to the host's Nix store, which changes with these
           env-vars: NIX_LD PKG_CONFIG_PATH
+          save-if: false
       - name: Install cross compiler
         run: |
           cc=$(nix build --no-link --print-out-paths 'nixpkgs#pkgsCross.aarch64-multiplatform.stdenv.cc^out')
@@ -74,3 +82,38 @@ jobs:
           name: foxygnal-aarch64-linux
           path: dist/
           retention-days: 14
+
+  # PRs can only read caches written on main, and each runner keeps its own, so this
+  # fills both runners' whenever the dependencies or the toolchain change
+  cache:
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - nix-manycore
+          - nix-fastcore
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v7
+      - name: Set up Rust toolchain
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup component add clippy
+          rustup target add "$TARGET"
+      # Only looks whether there is anything to do, without downloading it. Saves at the end of
+      # the job if there was
+      - id: cache
+        uses: https://github.com/Swatinem/rust-cache@v2
+        with:
+          shared-key: aarch64
+          env-vars: NIX_LD PKG_CONFIG_PATH
+          lookup-only: true
+      - name: Fill the cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cc=$(nix build --no-link --print-out-paths 'nixpkgs#pkgsCross.aarch64-multiplatform.stdenv.cc^out')
+          export PATH="$cc/bin:$PATH"
+          cargo clippy --workspace --all-targets --target "$TARGET" -- -D warnings
+          (cd ui && npm ci && npm run build)
+          cargo build --release --target "$TARGET" -p foxygnal --features embed-ui
