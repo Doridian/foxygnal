@@ -76,7 +76,7 @@ Goal: credible numbers on a Raspberry Pi.
 - [ ] Targets (to validate): 2.4 MS/s FM receiver under 25% of one Pi 4 core; engine RSS
       under 50 MB
       — harness ready, to validate on a Pi: `foxygnal bench bench/fm-receiver-sim.fox.toml`,
-      aarch64 CI build ([PERFORMANCE.md](PERFORMANCE.md))
+      aarch64 cross-build ([PERFORMANCE.md](PERFORMANCE.md))
 
 ## M6: Ecosystem
 

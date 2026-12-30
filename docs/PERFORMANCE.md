@@ -13,19 +13,7 @@ M5's targets, to be validated on real hardware:
 The Pi needs a **64-bit OS** (Raspberry Pi OS 64-bit, Ubuntu, …: `uname -m` says `aarch64`).
 32-bit Raspberry Pi OS (`armv7l`) is not built or tested.
 
-**From CI.** The `aarch64 check` workflow (`.forgejo/workflows/arch.yml`) checks and lints the
-workspace for `aarch64-unknown-linux-gnu` on every PR. When the runner can install the cross
-linker it also builds a release binary with the UI embedded and uploads it as the
-`foxygnal-aarch64-linux` artifact, with the `bench/` graphs next to it. Download it, then:
-
-```sh
-scp -r foxygnal-aarch64-linux/ pi@raspberrypi.local:
-ssh pi@raspberrypi.local
-cd foxygnal-aarch64-linux && chmod +x foxygnal-aarch64-linux
-./foxygnal-aarch64-linux bench bench/fm-receiver-sim.fox.toml
-```
-
-**Cross-build yourself** (Debian/Ubuntu host):
+**Cross-build** (Debian/Ubuntu host):
 
 ```sh
 sudo apt install gcc-aarch64-linux-gnu
@@ -34,6 +22,14 @@ rustup target add aarch64-unknown-linux-gnu
 CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
   cargo build --release --target aarch64-unknown-linux-gnu -p foxygnal --features embed-ui
 # → target/aarch64-unknown-linux-gnu/release/foxygnal
+```
+
+Then copy it over with the `bench/` graphs and run it:
+
+```sh
+scp -r target/aarch64-unknown-linux-gnu/release/foxygnal bench/ pi@raspberrypi.local:
+ssh pi@raspberrypi.local
+./foxygnal bench bench/fm-receiver-sim.fox.toml
 ```
 
 No C libraries are needed: the SDR drivers load librtlsdr, libhackrf or SoapySDR at run time
