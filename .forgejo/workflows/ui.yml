@@ -20,15 +20,11 @@ jobs:
       # The UI bundles WebAssembly decoders that npm's build and test steps
       # build from crates/ (scripts/build-mpeg2-wasm.sh). rustup comes with the
       # runner image; this installs the toolchain pinned in rust-toolchain.toml
-      # (the build script adds the wasm32-unknown-unknown target itself).
+      # (the build script adds the wasm32-unknown-unknown target itself). Not cached:
+      # building them takes seconds, less than restoring a cache.
       - name: Set up Rust toolchain
         working-directory: .
         run: rustup show active-toolchain || rustup toolchain install
-      - uses: https://github.com/Swatinem/rust-cache@v2
-        with:
-          key: wasm
-          # What's built links to the host's Nix store, which changes with these
-          env-vars: NIX_LD PKG_CONFIG_PATH
       - name: Install
         run: npm ci
       - name: Type-check
