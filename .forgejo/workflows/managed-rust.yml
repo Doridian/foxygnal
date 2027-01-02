@@ -20,7 +20,7 @@ env:
 jobs:
   check-rust:
     if: github.event_name != 'schedule'
-    runs-on: nix
+    runs-on: nix-fastcore
     steps:
       - uses: https://data.forgejo.org/actions/checkout@v7
       # rustup comes with the runner image. This installs the toolchain from
@@ -50,13 +50,7 @@ jobs:
   # fills both runners' whenever the dependencies or the toolchain change
   cache:
     if: github.event_name != 'pull_request'
-    strategy:
-      fail-fast: false
-      matrix:
-        runner:
-          - nix-manycore
-          - nix-fastcore
-    runs-on: ${{ matrix.runner }}
+    runs-on: nix-fastcore
     steps:
       - uses: https://data.forgejo.org/actions/checkout@v7
       - name: Set up Rust toolchain
